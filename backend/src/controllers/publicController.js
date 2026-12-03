@@ -4,6 +4,7 @@ import Attendance from '../models/Attendance.js';
 import AttendanceRequest from '../models/AttendanceRequest.js';
 import SchoolClass from '../models/SchoolClass.js';
 import ProgramClass, { classLabel } from '../models/ProgramClass.js';
+import { getCertificateMetadata } from '../utils/graduationHelper.js';
 import { dateInSchoolZone } from '../utils/schoolDate.js';
 
 // Get list of all school & college classes for parent dropdown filter
@@ -206,3 +207,56 @@ async function buildStudentDetails(student, source) {
     attendance,
   };
 }
+
+// Public official certificate verification endpoint (GET /api/public/certificate/:certId)
+export const verifyCertificate = async (req, res) => {
+  const raw = String(req.params.certId || '').trim().toUpperCase();
+  if (!raw || raw.length > 80) {
+    return res.status(400).json({ verified: false, message: 'Please provide a valid Certificate ID.' });
+  }
+
+  const [schoolMatch, collegeMatch] = await Promise.all([
+    Student.findOne({ status: 'graduated', certificateId: raw })
+      .select(
+        'name fatherName rollNo graduatedClass graduatedAt finalAttendancePercent finalPresentDays finalTotalDays graduatedInstitute graduatedIssuedBy graduatedAuthorityTitle certificateId'
+      )
+      .lean(),
+    User.findOne({ role: 'student', enrollmentStatus: 'graduated', certificateId: raw })
+      .select(
+        'name rollNo graduatedProgram graduatedSemester graduatedAt finalAttendancePercent finalPresentDays finalTotalDays graduatedInstitute graduatedIssuedBy graduatedAuthorityTitle certificateId'
+      )
+      .lean(),
+  ]);
+
+  const record = schoolMatch || collegeMatch;
+  if (!record) {
+    return res.status(404).json({
+      verified: false,
+      message: 'Certificate ID not found in our official registry.',
+    });
+  }
+
+  const fallbackMeta = await getCertificateMetadata();
+  const isSchool = Boolean(schoolMatch);
+
+  return res.json({
+    verified: true,
+    certificate: {
+      certificateId: record.certificateId,
+      type: isSchool ? 'school' : 'college',
+      studentName: record.name,
+      fatherName: isSchool ? record.fatherName || '' : '',
+      rollNo: String(record.rollNo || ''),
+      programOrClass: isSchool
+        ? record.graduatedClass || 'School Program'
+        : [record.graduatedProgram, record.graduatedSemester].filter(Boolean).join(' · ') || 'College Program',
+      attendancePercent: record.finalAttendancePercent ?? 0,
+      presentDays: record.finalPresentDays ?? 0,
+      totalDays: record.finalTotalDays ?? 0,
+      graduatedAt: record.graduatedAt,
+      instituteName: record.graduatedInstitute || fallbackMeta.instituteName,
+      issuedByName: record.graduatedIssuedBy || fallbackMeta.issuedByName,
+      authorityTitle: record.graduatedAuthorityTitle || fallbackMeta.authorityTitle,
+    },
+  });
+};

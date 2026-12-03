@@ -115,6 +115,9 @@ export function SystemProvider({ children }) {
     activeTemplate: 'cyberpunk-neon',
     themeMode: 'dark',
     emergencyLockedAt: null,
+    instituteName: 'Smart Attendance Institute',
+    authorityName: '',
+    authorityTitle: 'Principal / Head of Institute',
   });
   const [previewEmergency, setPreviewEmergency] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -204,6 +207,9 @@ export function SystemProvider({ children }) {
         emergencyLockedAt: settings.emergencyLockedAt,
         activeTemplate: settings.activeTemplate || 'cyberpunk-neon',
         themeMode: settings.themeMode || 'dark',
+        instituteName: settings.instituteName || 'Smart Attendance Institute',
+        authorityName: settings.authorityName || '',
+        authorityTitle: settings.authorityTitle || 'Principal / Head of Institute',
         previewEmergency,
         setPreviewEmergency,
         updateSystemSettings,

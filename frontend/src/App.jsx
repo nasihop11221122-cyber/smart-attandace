@@ -43,6 +43,7 @@ import AdminHolidays from './pages/admin/AdminHolidays';
 import AdminHistory from './pages/admin/AdminHistory';
 import TeacherHistory from './pages/teacher/TeacherHistory.jsx';
 import StudentCards from './pages/StudentCards';
+import VerifyCertificate from './pages/VerifyCertificate';
 
 export default function App() {
   return (
@@ -55,6 +56,8 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/parent-check" element={<ParentCheck />} />
+              <Route path="/verify-certificate" element={<VerifyCertificate />} />
+              <Route path="/verify-certificate/:certId" element={<VerifyCertificate />} />
               <Route path="/student-cards" element={<StudentCards />} />
               <Route path="/login" element={<PublicRoute><AuthForm mode="login" /></PublicRoute>} />
               <Route path="/register" element={<PublicRoute><AuthForm mode="register" /></PublicRoute>} />

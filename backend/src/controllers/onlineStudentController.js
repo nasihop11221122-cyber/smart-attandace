@@ -4,6 +4,11 @@ import AttendanceRequest from '../models/AttendanceRequest.js';
 import ProgramClass, { classLabel } from '../models/ProgramClass.js';
 import User from '../models/User.js';
 import { buildStudentAttendance } from '../utils/studentReport.js';
+import {
+  computeCollegeClassStats,
+  getCertificateMetadata,
+  makeCertificateId,
+} from '../utils/graduationHelper.js';
 
 const EMAIL_TAKEN = 'This email is already registered';
 const ROLL_TAKEN = 'This roll number is already taken in this class';
@@ -289,22 +294,36 @@ export const graduateClass = async (req, res) => {
     return res.status(400).json({ message: 'No active students in this class to pass out' });
   }
 
+  const [meta, statsMap] = await Promise.all([
+    getCertificateMetadata(req.user?.name),
+    computeCollegeClassStats(cls._id, students),
+  ]);
+
   const now = new Date();
   const year = now.getFullYear();
   const progCode = cls.program.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase() || 'PROG';
 
   let count = 0;
   for (const s of students) {
-    const total = await AttendanceRequest.countDocuments({ studentId: s._id });
-    const accepted = await AttendanceRequest.countDocuments({ studentId: s._id, status: 'accepted' });
-    const pct = total > 0 ? Math.round((accepted / total) * 100) : 100;
+    const stat = statsMap.get(String(s._id)) || { presentDays: 0, totalDays: 0, percent: 0 };
 
     s.enrollmentStatus = 'graduated';
     s.graduatedAt = now;
     s.graduatedProgram = cls.program;
     s.graduatedSemester = cls.semester;
-    s.finalAttendancePercent = pct;
-    s.certificateId = `CERT-${year}-${progCode}-${String(s.rollNo || count + 1).padStart(3, '0')}`;
+    s.finalAttendancePercent = stat.percent;
+    s.finalPresentDays = stat.presentDays;
+    s.finalTotalDays = stat.totalDays;
+    s.graduatedInstitute = meta.instituteName;
+    s.graduatedIssuedBy = meta.issuedByName;
+    s.graduatedAuthorityTitle = meta.authorityTitle;
+    s.certificateId = makeCertificateId({
+      year,
+      code: progCode,
+      rollNo: s.rollNo,
+      id: s._id,
+      count: count + 1,
+    });
     s.classId = null;
     s.className = '';
     await s.save();
@@ -319,20 +338,27 @@ export const graduateClass = async (req, res) => {
 };
 
 export const getGraduatedStudents = async (req, res) => {
-  const students = await User.find({ role: 'student', enrollmentStatus: 'graduated' })
-    .sort({ graduatedAt: -1, name: 1 })
-    .lean();
+  const [students, fallbackMeta] = await Promise.all([
+    User.find({ role: 'student', enrollmentStatus: 'graduated' })
+      .sort({ graduatedAt: -1, name: 1 })
+      .lean(),
+    getCertificateMetadata(req.user?.name),
+  ]);
 
   res.json({
     students: students.map((s) => ({
       id: String(s._id),
       name: s.name,
-      email: s.email,
       rollNo: s.rollNo || '—',
       program: s.graduatedProgram || '—',
       semester: s.graduatedSemester || '—',
       graduatedAt: s.graduatedAt,
-      attendancePercent: s.finalAttendancePercent ?? 100,
+      attendancePercent: s.finalAttendancePercent ?? 0,
+      presentDays: s.finalPresentDays ?? 0,
+      totalDays: s.finalTotalDays ?? 0,
+      instituteName: s.graduatedInstitute || fallbackMeta.instituteName,
+      issuedByName: s.graduatedIssuedBy || fallbackMeta.issuedByName,
+      authorityTitle: s.graduatedAuthorityTitle || fallbackMeta.authorityTitle,
       certificateId: s.certificateId || `CERT-${s._id.toString().slice(-6).toUpperCase()}`,
     })),
   });

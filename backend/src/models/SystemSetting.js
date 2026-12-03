@@ -37,6 +37,24 @@ const systemSettingSchema = new mongoose.Schema(
       enum: ['light', 'dark', 'system'],
       default: 'dark',
     },
+    instituteName: {
+      type: String,
+      default: 'Smart Attendance Institute',
+      trim: true,
+      maxlength: 100,
+    },
+    authorityName: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 80,
+    },
+    authorityTitle: {
+      type: String,
+      default: 'Principal / Head of Institute',
+      trim: true,
+      maxlength: 80,
+    },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

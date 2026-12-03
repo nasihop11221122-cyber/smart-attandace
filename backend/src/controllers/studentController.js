@@ -1,6 +1,11 @@
 import mongoose from 'mongoose';
 import Student from '../models/Student.js';
 import User from '../models/User.js';
+import {
+  computeSchoolClassStats,
+  getCertificateMetadata,
+  makeCertificateId,
+} from '../utils/graduationHelper.js';
 
 const ROLL_TAKEN = 'This roll number is already taken in your class';
 const NO_CLASS = 'No class is assigned to you yet';
@@ -139,17 +144,28 @@ export const graduateClass = async (req, res) => {
     return res.status(400).json({ message: 'No active students in this class to pass out' });
   }
 
+  const [meta, statsMap] = await Promise.all([
+    getCertificateMetadata(req.user?.name),
+    computeSchoolClassStats(className),
+  ]);
+
   const now = new Date();
   const year = now.getFullYear();
   const code = className.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase() || 'SCH';
 
   let count = 0;
   for (const s of students) {
+    const stat = statsMap.get(String(s._id)) || { presentDays: 0, totalDays: 0, percent: 0 };
     s.status = 'graduated';
     s.graduatedAt = now;
     s.graduatedClass = className;
-    s.finalAttendancePercent = 100;
-    s.certificateId = `CERT-${year}-${code}-${String(s.rollNo).padStart(3, '0')}`;
+    s.finalAttendancePercent = stat.percent;
+    s.finalPresentDays = stat.presentDays;
+    s.finalTotalDays = stat.totalDays;
+    s.graduatedInstitute = meta.instituteName;
+    s.graduatedIssuedBy = meta.issuedByName;
+    s.graduatedAuthorityTitle = meta.authorityTitle;
+    s.certificateId = makeCertificateId({ year, code, rollNo: s.rollNo, id: s._id, count: count + 1 });
     s.className = '';
     await s.save();
     count++;
@@ -163,13 +179,16 @@ export const graduateClass = async (req, res) => {
 };
 
 export const getGraduatedStudents = async (req, res) => {
-  const teacher = await User.findById(req.user._id).select('className');
+  const teacher = await User.findById(req.user._id).select('className name');
   const query = { status: 'graduated' };
   if (teacher?.className) {
     query.graduatedClass = teacher.className;
   }
 
-  const students = await Student.find(query).sort({ graduatedAt: -1, name: 1 }).lean();
+  const [students, fallbackMeta] = await Promise.all([
+    Student.find(query).sort({ graduatedAt: -1, name: 1 }).lean(),
+    getCertificateMetadata(teacher?.name),
+  ]);
 
   res.json({
     students: students.map((s) => ({
@@ -179,7 +198,12 @@ export const getGraduatedStudents = async (req, res) => {
       rollNo: s.rollNo,
       className: s.graduatedClass || '—',
       graduatedAt: s.graduatedAt,
-      attendancePercent: s.finalAttendancePercent ?? 100,
+      attendancePercent: s.finalAttendancePercent ?? 0,
+      presentDays: s.finalPresentDays ?? 0,
+      totalDays: s.finalTotalDays ?? 0,
+      instituteName: s.graduatedInstitute || fallbackMeta.instituteName,
+      issuedByName: s.graduatedIssuedBy || fallbackMeta.issuedByName,
+      authorityTitle: s.graduatedAuthorityTitle || fallbackMeta.authorityTitle,
       certificateId: s.certificateId || `CERT-${s._id.toString().slice(-6).toUpperCase()}`,
     })),
   });

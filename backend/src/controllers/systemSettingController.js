@@ -21,7 +21,15 @@ export const getSettings = async (req, res) => {
 // Update system settings (Super Admin only)
 export const updateSettings = async (req, res) => {
   try {
-    const { emergencyMode, emergencyMessage, activeTemplate, themeMode } = req.body;
+    const {
+      emergencyMode,
+      emergencyMessage,
+      activeTemplate,
+      themeMode,
+      instituteName,
+      authorityName,
+      authorityTitle,
+    } = req.body;
 
     let settings = await SystemSetting.findOne();
     if (!settings) {
@@ -48,6 +56,18 @@ export const updateSettings = async (req, res) => {
 
     if (themeMode !== undefined) {
       settings.themeMode = themeMode;
+    }
+
+    if (instituteName !== undefined) {
+      settings.instituteName = String(instituteName).trim().slice(0, 100) || 'Smart Attendance Institute';
+    }
+
+    if (authorityName !== undefined) {
+      settings.authorityName = String(authorityName).trim().slice(0, 80);
+    }
+
+    if (authorityTitle !== undefined) {
+      settings.authorityTitle = String(authorityTitle).trim().slice(0, 80) || 'Principal / Head of Institute';
     }
 
     if (req.user?._id) {

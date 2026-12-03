@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { getStudentByRollNo, getPublicClasses } from '../controllers/publicController.js';
+import {
+  getStudentByRollNo,
+  getPublicClasses,
+  verifyCertificate,
+} from '../controllers/publicController.js';
 
 const router = Router();
 
@@ -16,5 +20,6 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 
 router.get('/classes', publicLimiter, wrap(getPublicClasses));
 router.get('/student-by-rollno', publicLimiter, wrap(getStudentByRollNo));
+router.get('/certificate/:certId', publicLimiter, wrap(verifyCertificate));
 
 export default router;

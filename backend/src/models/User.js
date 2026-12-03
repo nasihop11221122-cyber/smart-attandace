@@ -29,6 +29,11 @@ const userSchema = new mongoose.Schema(
     graduatedSemester: { type: String },
     certificateId: { type: String },
     finalAttendancePercent: { type: Number, default: 0 },
+    finalPresentDays: { type: Number, default: 0 },
+    finalTotalDays: { type: Number, default: 0 },
+    graduatedInstitute: { type: String, trim: true },
+    graduatedIssuedBy: { type: String, trim: true },
+    graduatedAuthorityTitle: { type: String, trim: true },
   },
   { timestamps: true }
 );
@@ -38,6 +43,7 @@ userSchema.index(
   { role: 1 },
   { unique: true, partialFilterExpression: { role: 'super_admin' } }
 );
+userSchema.index({ certificateId: 1 }, { sparse: true });
 
 // Database level par ek class ka sirf ek teacher (form master) allow karta hai
 userSchema.index(

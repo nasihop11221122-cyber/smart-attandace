@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import {
@@ -15,6 +15,7 @@ import {
   Languages,
   Sliders,
   Flame,
+  Award,
 } from 'lucide-react';
 import { useSystem } from '../context/SystemContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -25,6 +26,9 @@ export default function SuperAdminSettings() {
     emergencyMessage,
     activeTemplate,
     themeMode,
+    instituteName,
+    authorityName,
+    authorityTitle,
     templates,
     updateSystemSettings,
     setActiveTemplate,
@@ -38,6 +42,33 @@ export default function SuperAdminSettings() {
   const [customMsg, setCustomMsg] = useState(emergencyMessage || 'SYSTEM IS OFF BY SUPER ADMIN');
   const [savingMsg, setSavingMsg] = useState(false);
   const [togglingEmergency, setTogglingEmergency] = useState(false);
+  const [instForm, setInstForm] = useState({
+    instituteName: instituteName || 'Smart Attendance Institute',
+    authorityName: authorityName || '',
+    authorityTitle: authorityTitle || 'Principal / Head of Institute',
+  });
+  const [savingBrand, setSavingBrand] = useState(false);
+
+  useEffect(() => {
+    setInstForm({
+      instituteName: instituteName || 'Smart Attendance Institute',
+      authorityName: authorityName || '',
+      authorityTitle: authorityTitle || 'Principal / Head of Institute',
+    });
+  }, [instituteName, authorityName, authorityTitle]);
+
+  const handleSaveBranding = async (e) => {
+    e.preventDefault();
+    setSavingBrand(true);
+    try {
+      await updateSystemSettings(instForm);
+      toast.success('Official certificate & institute details saved');
+    } catch {
+      toast.error('Failed to save certificate branding');
+    } finally {
+      setSavingBrand(false);
+    }
+  };
 
   const handleToggleEmergency = async () => {
     setTogglingEmergency(true);
@@ -366,6 +397,72 @@ export default function SuperAdminSettings() {
           </div>
         </div>
       </div>
+
+      {/* SECTION 4: OFFICIAL CERTIFICATE & INSTITUTE BRANDING */}
+      <form
+        onSubmit={handleSaveBranding}
+        className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 space-y-4"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--primary)] border border-[var(--border)]">
+            <Award className="h-5 w-5" />
+          </span>
+          <div>
+            <h4 className="text-base font-bold text-[var(--text-main)]">
+              Official Certificate &amp; Institute Branding
+            </h4>
+            <p className="text-xs text-[var(--text-muted)]">
+              Printed on pass-out PDF certificates and shown on public certificate verification. Leave Signatory Name blank to auto-use the active Principal&apos;s name.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <label className="block text-xs font-semibold text-[var(--text-muted)]">
+            Institute / School Name
+            <input
+              type="text"
+              maxLength={100}
+              value={instForm.instituteName}
+              onChange={(e) => setInstForm({ ...instForm, instituteName: e.target.value })}
+              placeholder="e.g. City Grammar School & College"
+              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-main)] outline-none focus:border-[var(--border-focus)]"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-[var(--text-muted)]">
+            Authorized Signatory Name
+            <input
+              type="text"
+              maxLength={80}
+              value={instForm.authorityName}
+              onChange={(e) => setInstForm({ ...instForm, authorityName: e.target.value })}
+              placeholder="Auto (uses Principal account name)"
+              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-main)] outline-none focus:border-[var(--border-focus)]"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-[var(--text-muted)]">
+            Signatory Title
+            <input
+              type="text"
+              maxLength={80}
+              value={instForm.authorityTitle}
+              onChange={(e) => setInstForm({ ...instForm, authorityTitle: e.target.value })}
+              placeholder="Principal / Head of Institute"
+              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-main)] outline-none focus:border-[var(--border-focus)]"
+            />
+          </label>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingBrand}
+            className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-[var(--primary-fg)] transition hover:opacity-90 disabled:opacity-60 cursor-pointer"
+          >
+            {savingBrand ? 'Saving…' : 'Save Certificate Branding'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
