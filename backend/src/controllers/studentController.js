@@ -252,4 +252,53 @@ export const promoteSchoolClass = async (req, res) => {
   });
 };
 
+// Shared scope for graduated school students (teachers only manage their assigned class alumni)
+const graduatedSchoolFilter = async (userId) => {
+  const teacher = await User.findById(userId).select('className').lean();
+  const filter = { status: 'graduated' };
+  if (teacher?.className) {
+    filter.graduatedClass = teacher.className;
+  }
+  return filter;
+};
+
+export const deleteGraduatedStudent = async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(404).json({ message: 'Graduated student not found' });
+  }
+
+  const filter = await graduatedSchoolFilter(req.user._id);
+  const deleted = await Student.findOneAndDelete({ _id: id, ...filter });
+  if (!deleted) {
+    return res.status(404).json({ message: 'Graduated student not found' });
+  }
+
+  res.json({
+    success: true,
+    deletedCount: 1,
+    message: `${deleted.name} removed from graduated records`,
+  });
+};
+
+export const bulkDeleteGraduatedStudents = async (req, res) => {
+  const { studentIds } = req.body;
+  const filter = await graduatedSchoolFilter(req.user._id);
+
+  const result = await Student.deleteMany({
+    _id: { $in: studentIds },
+    ...filter,
+  });
+
+  if (!result.deletedCount) {
+    return res.status(404).json({ message: 'No matching graduated students found' });
+  }
+
+  res.json({
+    success: true,
+    deletedCount: result.deletedCount,
+    message: `Removed ${result.deletedCount} graduated student(s)`,
+  });
+};
+
 

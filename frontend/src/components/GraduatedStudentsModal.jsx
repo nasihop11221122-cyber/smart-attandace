@@ -9,6 +9,8 @@ import {
   GraduationCap,
   Loader2,
   ExternalLink,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import api from '../api/axios';
 import { useSystem } from '../context/SystemContext';
@@ -20,13 +22,17 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [downloadingId, setDownloadingId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [confirmTarget, setConfirmTarget] = useState(null); // { ids: string[], label: string }
+  const [deleting, setDeleting] = useState(false);
+
+  const baseEndpoint = type === 'online' ? '/admin/students/graduated' : '/teacher/students/graduated';
 
   useEffect(() => {
     let active = true;
-    const endpoint = type === 'online' ? '/admin/students/graduated' : '/teacher/students/graduated';
 
     api
-      .get(endpoint)
+      .get(baseEndpoint)
       .then((res) => {
         if (active) setStudents(res.data?.students || []);
       })
@@ -40,7 +46,7 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
     return () => {
       active = false;
     };
-  }, [type]);
+  }, [baseEndpoint]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -54,6 +60,30 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
     );
   }, [students, query]);
 
+  const allVisibleSelected =
+    visible.length > 0 && visible.every((s) => selectedIds.has(s.id));
+
+  const toggleOne = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        visible.forEach((s) => next.delete(s.id));
+      } else {
+        visible.forEach((s) => next.add(s.id));
+      }
+      return next;
+    });
+  };
+
   const handleDownload = async (student) => {
     setDownloadingId(student.id);
     try {
@@ -64,6 +94,33 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
       toast.error(err?.message || err?.toString() || 'Could not generate PDF certificate');
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmTarget || confirmTarget.ids.length === 0) return;
+
+    const idsToDelete = confirmTarget.ids;
+    setDeleting(true);
+    try {
+      const res =
+        idsToDelete.length === 1
+          ? await api.delete(`${baseEndpoint}/${encodeURIComponent(idsToDelete[0])}`)
+          : await api.post(`${baseEndpoint}/delete`, { studentIds: idsToDelete });
+
+      const removedSet = new Set(idsToDelete);
+      setStudents((prev) => prev.filter((s) => !removedSet.has(s.id)));
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        idsToDelete.forEach((id) => next.delete(id));
+        return next;
+      });
+      setConfirmTarget(null);
+      toast.success(res.data?.message || 'Graduated student record deleted');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete graduated record(s)');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -84,7 +141,7 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Download QR-verifiable PDF Completion &amp; Attendance Certificates.
+                Download QR-verifiable PDF certificates or safely clean up old alumni records.
               </p>
             </div>
           </div>
@@ -96,9 +153,9 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
           </button>
         </div>
 
-        {/* Filter Bar */}
-        <div className="px-4 sm:px-6 pt-4 pb-2">
-          <div className="relative">
+        {/* Filter & Bulk Delete Bar */}
+        <div className="px-4 sm:px-6 pt-4 pb-2 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
             <input
               type="search"
@@ -108,7 +165,61 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
               className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1f2a] pl-10 pr-4 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 transition shadow-sm"
             />
           </div>
+
+          {selectedIds.size > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setConfirmTarget({
+                  ids: Array.from(selectedIds),
+                  label: `${selectedIds.size} selected graduated student${selectedIds.size > 1 ? 's' : ''}`,
+                })
+              }
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3.5 py-2 text-xs font-bold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/60 transition cursor-pointer shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete Selected ({selectedIds.size})</span>
+            </button>
+          )}
         </div>
+
+        {/* Safe In-Modal Delete Confirmation */}
+        {confirmTarget && (
+          <div className="mx-4 sm:mx-6 mt-1 mb-2 rounded-2xl border border-red-200 dark:border-red-900/60 bg-red-50/90 dark:bg-red-950/40 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-xs text-red-900 dark:text-red-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                <div>
+                  <p className="font-bold">
+                    Permanently delete {confirmTarget.label}?
+                  </p>
+                  <p className="mt-0.5 text-red-700/90 dark:text-red-300/90">
+                    This cannot be undone. Their certificate ID will also be removed from public QR verification.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConfirmTarget(null)}
+                  disabled={deleting}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  disabled={deleting}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 cursor-pointer disabled:opacity-60"
+                >
+                  {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  <span>{deleting ? 'Deleting…' : 'Confirm Delete'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-3">
@@ -133,6 +244,15 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 uppercase font-semibold">
                     <tr>
+                      <th className="w-10 px-3 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleAllVisible}
+                          aria-label="Select all visible graduated students"
+                          className="h-4 w-4 rounded accent-teal-600 cursor-pointer"
+                        />
+                      </th>
                       <th className="px-4 py-3">Student</th>
                       <th className="px-4 py-3">Roll No</th>
                       <th className="px-4 py-3">Program / Class</th>
@@ -144,8 +264,25 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
                     {visible.map((s) => {
                       const low = (s.attendancePercent ?? 0) < 75;
+                      const checked = selectedIds.has(s.id);
                       return (
-                        <tr key={s.id} className="transition hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                        <tr
+                          key={s.id}
+                          className={`transition ${
+                            checked
+                              ? 'bg-red-50/30 dark:bg-red-950/15'
+                              : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/40'
+                          }`}
+                        >
+                          <td className="px-3 py-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleOne(s.id)}
+                              aria-label={`Select ${s.name}`}
+                              className="h-4 w-4 rounded accent-teal-600 cursor-pointer"
+                            />
+                          </td>
                           <td className="px-4 py-3">
                             <p className="font-bold text-slate-900 dark:text-white">{s.name}</p>
                             {s.fatherName && (
@@ -182,7 +319,7 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
                             {s.certificateId}
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <div className="inline-flex items-center gap-2">
+                            <div className="inline-flex items-center gap-1.5">
                               <a
                                 href={`/verify-certificate/${encodeURIComponent(s.certificateId)}`}
                                 target="_blank"
@@ -196,14 +333,28 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
                               <button
                                 onClick={() => handleDownload(s)}
                                 disabled={downloadingId === s.id}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 px-3 py-1.5 font-bold transition shadow-xs cursor-pointer disabled:opacity-60"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 px-2.5 py-1.5 font-bold transition shadow-xs cursor-pointer disabled:opacity-60"
                               >
                                 {downloadingId === s.id ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 ) : (
                                   <Download className="h-3.5 w-3.5" />
                                 )}
-                                <span>Download PDF</span>
+                                <span>PDF</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmTarget({
+                                    ids: [s.id],
+                                    label: `${s.name} (#${s.rollNo})`,
+                                  })
+                                }
+                                title={`Delete ${s.name}`}
+                                aria-label={`Delete ${s.name}`}
+                                className="grid h-7 w-7 place-items-center rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 transition cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             </div>
                           </td>

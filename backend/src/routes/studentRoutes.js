@@ -7,11 +7,14 @@ import {
   deleteStudent,
   graduateClass,
   getGraduatedStudents,
+  deleteGraduatedStudent,
+  bulkDeleteGraduatedStudents,
   promoteSchoolClass,
 } from '../controllers/studentController.js';
 import { protect } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { studentSchema, bulkStudentSchema } from '../validators/studentValidators.js';
+import { bulkDeleteGraduatedSchema } from '../validators/graduatedValidators.js';
 
 const router = Router();
 
@@ -31,6 +34,8 @@ router.get('/', wrap(getStudents));
 router.post('/', validate(studentSchema), wrap(createStudent));
 router.post('/bulk', validate(bulkStudentSchema), wrap(bulkCreateStudents));
 router.get('/graduated', wrap(getGraduatedStudents));
+router.post('/graduated/delete', validate(bulkDeleteGraduatedSchema), wrap(bulkDeleteGraduatedStudents));
+router.delete('/graduated/:id', wrap(deleteGraduatedStudent));
 router.post('/graduate', wrap(graduateClass));
 router.post('/promote', wrap(promoteSchoolClass));
 router.patch('/:id', validate(studentSchema), wrap(updateStudent));

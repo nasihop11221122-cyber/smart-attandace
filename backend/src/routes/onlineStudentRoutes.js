@@ -10,6 +10,8 @@ import {
   getStudentAttendance,
   graduateClass,
   getGraduatedStudents,
+  deleteGraduatedStudent,
+  bulkDeleteGraduatedStudents,
 } from '../controllers/onlineStudentController.js';
 import { markStudentPresent } from '../controllers/attendanceCorrectionController.js';
 import { protect } from '../middleware/auth.js';
@@ -19,6 +21,7 @@ import {
   onlineStudentUpdateSchema,
   bulkOnlineStudentSchema,
 } from '../validators/onlineStudentValidators.js';
+import { bulkDeleteGraduatedSchema } from '../validators/graduatedValidators.js';
 import { deviceChangeDecisionSchema } from '../validators/deviceValidators.js';
 import { markPresentSchema } from '../validators/correctionValidators.js';
 
@@ -42,6 +45,8 @@ router.post('/bulk', validate(bulkOnlineStudentSchema), wrap(bulkCreateOnlineStu
 
 // Graduated / Pass-out students & Graduation action
 router.get('/graduated', wrap(getGraduatedStudents));
+router.post('/graduated/delete', validate(bulkDeleteGraduatedSchema), wrap(bulkDeleteGraduatedStudents));
+router.delete('/graduated/:id', wrap(deleteGraduatedStudent));
 router.post('/graduate', wrap(graduateClass));
 
 // Phone change requests (these paths are before '/:id' on purpose)
