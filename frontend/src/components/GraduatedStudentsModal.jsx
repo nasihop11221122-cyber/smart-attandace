@@ -194,7 +194,7 @@ export default function GraduatedStudentsModal({ type = 'online', onClose }) {
                     Permanently delete {confirmTarget.label}?
                   </p>
                   <p className="mt-0.5 text-red-700/90 dark:text-red-300/90">
-                    This cannot be undone. Their certificate ID will also be removed from public QR verification.
+                    The student record &amp; heavy data will be deleted to keep the system light, while their Certificate ID stays in the Official Registry so QR verification continues to work.
                   </p>
                 </div>
               </div>

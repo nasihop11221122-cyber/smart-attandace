@@ -2,9 +2,10 @@ import Student from '../models/Student.js';
 import User from '../models/User.js';
 import Attendance from '../models/Attendance.js';
 import AttendanceRequest from '../models/AttendanceRequest.js';
+import CertificateRecord from '../models/CertificateRecord.js';
 import SchoolClass from '../models/SchoolClass.js';
 import ProgramClass, { classLabel } from '../models/ProgramClass.js';
-import { getCertificateMetadata } from '../utils/graduationHelper.js';
+import { getCertificateMetadata, toCertificateSnapshot } from '../utils/graduationHelper.js';
 import { dateInSchoolZone } from '../utils/schoolDate.js';
 
 // Get list of all school & college classes for parent dropdown filter
@@ -215,6 +216,30 @@ export const verifyCertificate = async (req, res) => {
     return res.status(400).json({ verified: false, message: 'Please provide a valid Certificate ID.' });
   }
 
+  // 1. Check permanent lightweight certificate registry first (survives alumni deletion)
+  const archived = await CertificateRecord.findOne({ certificateId: raw }).lean();
+  if (archived) {
+    return res.json({
+      verified: true,
+      certificate: {
+        certificateId: archived.certificateId,
+        type: archived.type,
+        studentName: archived.studentName,
+        fatherName: archived.fatherName || '',
+        rollNo: archived.rollNo || '',
+        programOrClass: archived.programOrClass,
+        attendancePercent: archived.attendancePercent ?? 0,
+        presentDays: archived.presentDays ?? 0,
+        totalDays: archived.totalDays ?? 0,
+        graduatedAt: archived.graduatedAt,
+        instituteName: archived.instituteName,
+        issuedByName: archived.issuedByName,
+        authorityTitle: archived.authorityTitle,
+      },
+    });
+  }
+
+  // 2. Fallback to active graduated Student / User records (e.g. older pass-outs)
   const [schoolMatch, collegeMatch] = await Promise.all([
     Student.findOne({ status: 'graduated', certificateId: raw })
       .select(
@@ -237,26 +262,10 @@ export const verifyCertificate = async (req, res) => {
   }
 
   const fallbackMeta = await getCertificateMetadata();
-  const isSchool = Boolean(schoolMatch);
+  const snapshot = toCertificateSnapshot(record, schoolMatch ? 'school' : 'college', fallbackMeta);
 
   return res.json({
     verified: true,
-    certificate: {
-      certificateId: record.certificateId,
-      type: isSchool ? 'school' : 'college',
-      studentName: record.name,
-      fatherName: isSchool ? record.fatherName || '' : '',
-      rollNo: String(record.rollNo || ''),
-      programOrClass: isSchool
-        ? record.graduatedClass || 'School Program'
-        : [record.graduatedProgram, record.graduatedSemester].filter(Boolean).join(' · ') || 'College Program',
-      attendancePercent: record.finalAttendancePercent ?? 0,
-      presentDays: record.finalPresentDays ?? 0,
-      totalDays: record.finalTotalDays ?? 0,
-      graduatedAt: record.graduatedAt,
-      instituteName: record.graduatedInstitute || fallbackMeta.instituteName,
-      issuedByName: record.graduatedIssuedBy || fallbackMeta.issuedByName,
-      authorityTitle: record.graduatedAuthorityTitle || fallbackMeta.authorityTitle,
-    },
+    certificate: snapshot,
   });
 };

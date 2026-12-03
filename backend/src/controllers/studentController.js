@@ -2,9 +2,11 @@ import mongoose from 'mongoose';
 import Student from '../models/Student.js';
 import User from '../models/User.js';
 import {
+  archiveCertificates,
   computeSchoolClassStats,
   getCertificateMetadata,
   makeCertificateId,
+  toCertificateSnapshot,
 } from '../utils/graduationHelper.js';
 
 const ROLL_TAKEN = 'This roll number is already taken in your class';
@@ -154,6 +156,7 @@ export const graduateClass = async (req, res) => {
   const code = className.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase() || 'SCH';
 
   let count = 0;
+  const snapshots = [];
   for (const s of students) {
     const stat = statsMap.get(String(s._id)) || { presentDays: 0, totalDays: 0, percent: 0 };
     s.status = 'graduated';
@@ -168,8 +171,11 @@ export const graduateClass = async (req, res) => {
     s.certificateId = makeCertificateId({ year, code, rollNo: s.rollNo, id: s._id, count: count + 1 });
     s.className = '';
     await s.save();
+    snapshots.push(toCertificateSnapshot(s, 'school', meta));
     count++;
   }
+
+  await archiveCertificates(snapshots);
 
   res.json({
     success: true,
@@ -262,6 +268,17 @@ const graduatedSchoolFilter = async (userId) => {
   return filter;
 };
 
+// Archive certificates before removing graduated school students so QR verification remains valid
+const archiveAndDeleteSchoolGraduated = async (query, issuerName) => {
+  const targets = await Student.find(query).lean();
+  if (targets.length === 0) return [];
+
+  const meta = await getCertificateMetadata(issuerName);
+  await archiveCertificates(targets.map((doc) => toCertificateSnapshot(doc, 'school', meta)));
+  await Student.deleteMany({ _id: { $in: targets.map((t) => t._id) } });
+  return targets;
+};
+
 export const deleteGraduatedStudent = async (req, res) => {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) {
@@ -269,15 +286,15 @@ export const deleteGraduatedStudent = async (req, res) => {
   }
 
   const filter = await graduatedSchoolFilter(req.user._id);
-  const deleted = await Student.findOneAndDelete({ _id: id, ...filter });
-  if (!deleted) {
+  const removed = await archiveAndDeleteSchoolGraduated({ _id: id, ...filter }, req.user?.name);
+  if (removed.length === 0) {
     return res.status(404).json({ message: 'Graduated student not found' });
   }
 
   res.json({
     success: true,
     deletedCount: 1,
-    message: `${deleted.name} removed from graduated records`,
+    message: `${removed[0].name} removed (certificate verification kept active)`,
   });
 };
 
@@ -285,19 +302,19 @@ export const bulkDeleteGraduatedStudents = async (req, res) => {
   const { studentIds } = req.body;
   const filter = await graduatedSchoolFilter(req.user._id);
 
-  const result = await Student.deleteMany({
-    _id: { $in: studentIds },
-    ...filter,
-  });
+  const removed = await archiveAndDeleteSchoolGraduated(
+    { _id: { $in: studentIds }, ...filter },
+    req.user?.name
+  );
 
-  if (!result.deletedCount) {
+  if (removed.length === 0) {
     return res.status(404).json({ message: 'No matching graduated students found' });
   }
 
   res.json({
     success: true,
-    deletedCount: result.deletedCount,
-    message: `Removed ${result.deletedCount} graduated student(s)`,
+    deletedCount: removed.length,
+    message: `Removed ${removed.length} graduated student(s) (certificates remain verifiable)`,
   });
 };
 

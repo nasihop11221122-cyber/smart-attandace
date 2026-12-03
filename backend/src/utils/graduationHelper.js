@@ -1,5 +1,6 @@
 import Attendance from '../models/Attendance.js';
 import AttendanceRequest from '../models/AttendanceRequest.js';
+import CertificateRecord from '../models/CertificateRecord.js';
 import Course from '../models/Course.js';
 import SystemSetting from '../models/SystemSetting.js';
 import User from '../models/User.js';
@@ -124,4 +125,54 @@ export const computeCollegeClassStats = async (classId, students) => {
   }
 
   return statsMap;
+};
+
+/**
+ * Formats a graduated Student or User doc into a CertificateRecord payload.
+ */
+export const toCertificateSnapshot = (doc, type, fallbackMeta) => {
+  const isSchool = type === 'school';
+  const programOrClass = isSchool
+    ? doc.graduatedClass || 'School Program'
+    : [doc.graduatedProgram, doc.graduatedSemester].filter(Boolean).join(' · ') || 'College Program';
+
+  const certId = (
+    doc.certificateId || `CERT-${String(doc._id).slice(-6).toUpperCase()}`
+  )
+    .trim()
+    .toUpperCase();
+
+  return {
+    certificateId: certId,
+    type,
+    studentName: doc.name,
+    fatherName: isSchool ? doc.fatherName || '' : '',
+    rollNo: String(doc.rollNo || ''),
+    programOrClass,
+    attendancePercent: doc.finalAttendancePercent ?? 0,
+    presentDays: doc.finalPresentDays ?? 0,
+    totalDays: doc.finalTotalDays ?? 0,
+    graduatedAt: doc.graduatedAt || new Date(),
+    instituteName: doc.graduatedInstitute || fallbackMeta.instituteName,
+    issuedByName: doc.graduatedIssuedBy || fallbackMeta.issuedByName,
+    authorityTitle: doc.graduatedAuthorityTitle || fallbackMeta.authorityTitle,
+  };
+};
+
+/**
+ * Upserts one or more graduated student snapshots into the lightweight CertificateRecord registry.
+ */
+export const archiveCertificates = async (snapshots) => {
+  if (!snapshots || snapshots.length === 0) return;
+
+  await CertificateRecord.bulkWrite(
+    snapshots.map((item) => ({
+      updateOne: {
+        filter: { certificateId: item.certificateId },
+        update: { $setOnInsert: item },
+        upsert: true,
+      },
+    })),
+    { ordered: false }
+  );
 };

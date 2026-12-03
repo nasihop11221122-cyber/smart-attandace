@@ -7,9 +7,11 @@ import PushSubscription from '../models/PushSubscription.js';
 import User from '../models/User.js';
 import { buildStudentAttendance } from '../utils/studentReport.js';
 import {
+  archiveCertificates,
   computeCollegeClassStats,
   getCertificateMetadata,
   makeCertificateId,
+  toCertificateSnapshot,
 } from '../utils/graduationHelper.js';
 
 const EMAIL_TAKEN = 'This email is already registered';
@@ -306,6 +308,7 @@ export const graduateClass = async (req, res) => {
   const progCode = cls.program.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase() || 'PROG';
 
   let count = 0;
+  const snapshots = [];
   for (const s of students) {
     const stat = statsMap.get(String(s._id)) || { presentDays: 0, totalDays: 0, percent: 0 };
 
@@ -329,8 +332,11 @@ export const graduateClass = async (req, res) => {
     s.classId = null;
     s.className = '';
     await s.save();
+    snapshots.push(toCertificateSnapshot(s, 'college', meta));
     count++;
   }
+
+  await archiveCertificates(snapshots);
 
   res.json({
     success: true,
@@ -366,13 +372,24 @@ export const getGraduatedStudents = async (req, res) => {
   });
 };
 
-// Shared cleanup when removing graduated online student accounts
-const cleanupOnlineStudentArtifacts = (userIds) =>
-  Promise.all([
-    AttendanceRequest.deleteMany({ student: { $in: userIds } }),
-    FaceDescriptor.deleteMany({ userId: { $in: userIds } }),
-    PushSubscription.deleteMany({ userId: { $in: userIds } }),
+// Shared cleanup & certificate archival when removing graduated online student accounts
+const archiveAndDeleteOnlineGraduated = async (query, issuerName) => {
+  const targets = await User.find(query).lean();
+  if (targets.length === 0) return [];
+
+  const meta = await getCertificateMetadata(issuerName);
+  await archiveCertificates(targets.map((doc) => toCertificateSnapshot(doc, 'college', meta)));
+
+  const ids = targets.map((t) => t._id);
+  await User.deleteMany({ _id: { $in: ids } });
+  await Promise.all([
+    AttendanceRequest.deleteMany({ student: { $in: ids } }),
+    FaceDescriptor.deleteMany({ userId: { $in: ids } }),
+    PushSubscription.deleteMany({ userId: { $in: ids } }),
   ]).catch((err) => console.error('Graduated cleanup failed:', err.message));
+
+  return targets;
+};
 
 export const deleteGraduatedStudent = async (req, res) => {
   const { id } = req.params;
@@ -380,46 +397,36 @@ export const deleteGraduatedStudent = async (req, res) => {
     return res.status(404).json({ message: 'Graduated student not found' });
   }
 
-  const deleted = await User.findOneAndDelete({
-    _id: id,
-    role: 'student',
-    enrollmentStatus: 'graduated',
-  });
-  if (!deleted) {
+  const removed = await archiveAndDeleteOnlineGraduated(
+    { _id: id, role: 'student', enrollmentStatus: 'graduated' },
+    req.user?.name
+  );
+  if (removed.length === 0) {
     return res.status(404).json({ message: 'Graduated student not found' });
   }
-
-  await cleanupOnlineStudentArtifacts([deleted._id]);
 
   res.json({
     success: true,
     deletedCount: 1,
-    message: `${deleted.name} removed from graduated records`,
+    message: `${removed[0].name} removed (certificate verification kept active)`,
   });
 };
 
 export const bulkDeleteGraduatedStudents = async (req, res) => {
   const { studentIds } = req.body;
-  const targets = await User.find({
-    _id: { $in: studentIds },
-    role: 'student',
-    enrollmentStatus: 'graduated',
-  })
-    .select('_id')
-    .lean();
+  const removed = await archiveAndDeleteOnlineGraduated(
+    { _id: { $in: studentIds }, role: 'student', enrollmentStatus: 'graduated' },
+    req.user?.name
+  );
 
-  if (targets.length === 0) {
+  if (removed.length === 0) {
     return res.status(404).json({ message: 'No matching graduated students found' });
   }
 
-  const ids = targets.map((t) => t._id);
-  const result = await User.deleteMany({ _id: { $in: ids } });
-  await cleanupOnlineStudentArtifacts(ids);
-
   res.json({
     success: true,
-    deletedCount: result.deletedCount || ids.length,
-    message: `Removed ${result.deletedCount || ids.length} graduated student(s)`,
+    deletedCount: removed.length,
+    message: `Removed ${removed.length} graduated student(s) (certificates remain verifiable)`,
   });
 };
 
