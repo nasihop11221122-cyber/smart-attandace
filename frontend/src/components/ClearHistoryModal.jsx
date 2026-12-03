@@ -123,10 +123,10 @@ export default function ClearHistoryModal({ mode = 'school', classes = [], onClo
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1f2a] shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1f2a] shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400">
               <Trash2 className="h-5 w-5" />
@@ -150,7 +150,7 @@ export default function ClearHistoryModal({ mode = 'school', classes = [], onClo
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+        <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {/* Backup reminder */}
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/80 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -164,7 +164,7 @@ export default function ClearHistoryModal({ mode = 'school', classes = [], onClo
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Select What To Clear
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {SCOPES.map((item) => {
                 const Icon = item.icon;
                 const active = scope === item.id;
@@ -173,15 +173,17 @@ export default function ClearHistoryModal({ mode = 'school', classes = [], onClo
                     key={item.id}
                     type="button"
                     onClick={() => setScope(item.id)}
-                    className={`flex flex-col items-center rounded-xl border p-3 text-center transition cursor-pointer ${
+                    className={`flex flex-row items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer sm:flex-col sm:justify-center sm:gap-0 sm:text-center ${
                       active
                         ? 'border-red-500 bg-red-50/70 text-red-700 dark:border-red-500/70 dark:bg-red-950/40 dark:text-red-300 shadow-xs'
                         : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                     }`}
                   >
-                    <Icon className="mb-1.5 h-4 w-4" />
-                    <span className="text-xs font-bold">{item.label}</span>
-                    <span className="mt-0.5 text-[10px] opacity-75">{item.hint}</span>
+                    <Icon className="h-4 w-4 shrink-0 sm:mb-1.5" />
+                    <div className="min-w-0">
+                      <span className="block text-xs font-bold">{item.label}</span>
+                      <span className="mt-0.5 block text-[10px] opacity-75">{item.hint}</span>
+                    </div>
                   </button>
                 );
               })}
@@ -264,19 +266,19 @@ export default function ClearHistoryModal({ mode = 'school', classes = [], onClo
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-60"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-60 sm:w-auto sm:py-2"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shadow-sm"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shadow-sm sm:w-auto sm:py-2"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
