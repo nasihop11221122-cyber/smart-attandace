@@ -1,10 +1,4 @@
-import { coursePeriod, runsOnDate } from './courseTime.js';
-
-// "2026-10-07" -> "2026-10-08"
-const nextDay = (dateStr) => {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
-};
+import { coursePeriod, nextDay, runsOnDate } from './courseTime.js';
 
 const newestFirst = (list) => [...list].sort().reverse();
 

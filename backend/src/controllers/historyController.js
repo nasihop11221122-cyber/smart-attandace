@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
 import Attendance from '../models/Attendance.js';
+import AttendanceDraft from '../models/AttendanceDraft.js';
 import Student from '../models/Student.js';
 import User from '../models/User.js';
+import { verifyActorPassword } from '../utils/clearHistoryHelper.js';
+import { isRealDate } from '../validators/clearHistoryValidators.js';
 
 export const getHistoryClasses = async (req, res) => {
   const [teachers, counts] = await Promise.all([
@@ -112,5 +115,55 @@ export const getClassDay = async (req, res) => {
       rollNo: s.rollNo,
       status: statusById.get(String(s._id)) || null,
     })),
+  });
+};
+
+// Build an explicit Mongo filter for school history clearing; returns null on invalid scope params.
+const buildSchoolClearFilter = ({ scope, className, beforeDate }) => {
+  if (scope === 'all') return {};
+  if (scope === 'class' && typeof className === 'string' && className.trim()) {
+    return { className: className.trim() };
+  }
+  if (scope === 'beforeDate' && isRealDate(beforeDate)) {
+    return { date: { $lte: beforeDate } };
+  }
+  return null;
+};
+
+export const previewClearSchoolHistory = async (req, res) => {
+  const filter = buildSchoolClearFilter(req.query);
+  if (!filter) {
+    return res.status(400).json({ message: 'Invalid scope or filter parameters' });
+  }
+
+  const [attendanceCount, draftCount] = await Promise.all([
+    Attendance.countDocuments(filter),
+    AttendanceDraft.countDocuments(filter),
+  ]);
+
+  res.json({ attendanceCount, draftCount, totalCount: attendanceCount + draftCount });
+};
+
+export const clearSchoolHistory = async (req, res) => {
+  const { scope, className, beforeDate, password } = req.body;
+
+  const auth = await verifyActorPassword(req.user._id, password);
+  if (!auth.ok) return res.status(auth.status).json({ message: auth.message });
+
+  const filter = buildSchoolClearFilter({ scope, className, beforeDate });
+  if (!filter) {
+    return res.status(400).json({ message: 'Invalid clear-history filter' });
+  }
+
+  const [attResult, draftResult] = await Promise.all([
+    Attendance.deleteMany(filter),
+    AttendanceDraft.deleteMany(filter),
+  ]);
+
+  res.json({
+    success: true,
+    deletedAttendanceCount: attResult.deletedCount || 0,
+    deletedDraftCount: draftResult.deletedCount || 0,
+    message: `Cleared ${attResult.deletedCount || 0} attendance day(s) and ${draftResult.deletedCount || 0} draft(s).`,
   });
 };

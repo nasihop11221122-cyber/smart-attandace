@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
+import { Trash2 } from 'lucide-react';
 import api from '../../api/axios';
+import ClearHistoryModal from '../../components/ClearHistoryModal';
 import ChangeStatusModal from '../../components/admin/ChangeStatusModal';
 import DownloadHistoryMenu from '../../components/admin/DownloadHistoryMenu';
 const inputClass =
@@ -68,6 +70,7 @@ export default function AdminHistory() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [changing, setChanging] = useState(null);
+  const [showClear, setShowClear] = useState(false);
 
   // Classes for the filter
   useEffect(() => {
@@ -146,7 +149,17 @@ export default function AdminHistory() {
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Attendance History & Audit</h2>
           <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">All student attendance requests, approvals, location verification, and manual overrides.</p>
         </div>
-        <DownloadHistoryMenu />
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowClear(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-3.5 py-2 text-sm font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>Clear History</span>
+          </button>
+          <DownloadHistoryMenu />
+        </div>
       </div>
       <p className="mt-1 text-sm text-slate-500">
         All attendance requests, with the decision and the location result.
@@ -376,8 +389,18 @@ export default function AdminHistory() {
         </>
       )}
 
-      {changing && (
-        <ChangeStatusModal record={changing} onClose={() => setChanging(null)} onDone={load} />
+
+      {changing && <ChangeStatusModal record={changing} onClose={() => setChanging(null)} onDone={load} />}
+      {showClear && (
+        <ClearHistoryModal
+          mode="college"
+          classes={classes}
+          onClose={() => setShowClear(false)}
+          onCleared={() => {
+            setPage(1);
+            load();
+          }}
+        />
       )}
     </div>
   );

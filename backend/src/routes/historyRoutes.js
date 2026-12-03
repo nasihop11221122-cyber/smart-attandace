@@ -4,8 +4,12 @@ import {
   getClassStudents,
   getStudentDays,
   getClassDay,
+  previewClearSchoolHistory,
+  clearSchoolHistory,
 } from '../controllers/historyController.js';
 import { protect } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { clearSchoolHistorySchema } from '../validators/clearHistoryValidators.js';
 
 const router = Router();
 
@@ -25,5 +29,7 @@ router.get('/classes', wrap(getHistoryClasses));
 router.get('/students', wrap(getClassStudents));
 router.get('/student/:id', wrap(getStudentDays));
 router.get('/day', wrap(getClassDay));
+router.get('/clear-preview', wrap(previewClearSchoolHistory));
+router.post('/clear', validate(clearSchoolHistorySchema), wrap(clearSchoolHistory));
 
 export default router;

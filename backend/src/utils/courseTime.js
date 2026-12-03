@@ -12,6 +12,12 @@ export const toMinutes = (hhmm) => {
 export const toHHMM = (mins) =>
   `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
+// "2026-10-07" -> "2026-10-08"
+export const nextDay = (dateStr) => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+};
+
 // "2026-10-07" + 6 months -> "2027-04-07" (a short month keeps its last day: 31 Aug -> 28 Feb)
 export const addMonthsToDate = (dateStr, months) => {
   const [y, m, d] = dateStr.split('-').map(Number);

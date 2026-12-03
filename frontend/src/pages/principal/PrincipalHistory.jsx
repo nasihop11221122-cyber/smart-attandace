@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
+import { Trash2 } from 'lucide-react';
 import api from '../../api/axios';
 import ClassStudentsView from '../../components/ClassStudentsView';
+import ClearHistoryModal from '../../components/ClearHistoryModal';
 import DownloadHistoryMenu from '../../components/principle/DownloadHistoryMenu';
 
 export default function PrincipalHistory() {
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [showClear, setShowClear] = useState(false);
 
   const loadClasses = useCallback(async () => {
     try {
@@ -45,10 +48,30 @@ export default function PrincipalHistory() {
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Attendance History</h2>
           <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">Class records, student attendance summaries, and official reports.</p>
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowClear(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-3.5 py-2 text-sm font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>Clear History</span>
+          </button>
           <DownloadHistoryMenu />
         </div>
       </div>
+
+      {showClear && (
+        <ClearHistoryModal
+          mode="school"
+          classes={classes.map((c) => ({
+            id: c.className,
+            label: `${c.className} (${c.teacherName})`,
+          }))}
+          onClose={() => setShowClear(false)}
+          onCleared={loadClasses}
+        />
+      )}
 
       {loading ? (
         <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">Loading…</p>
