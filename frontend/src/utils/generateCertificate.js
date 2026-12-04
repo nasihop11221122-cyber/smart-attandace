@@ -137,42 +137,80 @@ function renderCertificateArtworkCanvas() {
   ctx.lineWidth = 3.2;
   ctx.strokeRect(b2, b2, W - b2 * 2, H - b2 * 2);
 
-  // 6. Left-side Gold Scalloped Rosette Medal + Crimson Ribbon Tails + Laurel Wreath
+  // 6. Left-side Gold Rosette Medal ("AWARD OF EXCELLENCE" + Stars + Laurel + Ribbons)
   const mx = 330;
   const my = 435;
   ctx.save();
 
-  // Hanging notched crimson ribbon tails
+  // Helper: 5-pointed golden star
+  const drawStar = (cx, cy, outerR, innerR) => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const sx = cx + Math.cos(a) * r;
+      const sy = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = goldGrad(cx - outerR, cy - outerR, cx + outerR, cy + outerR);
+    ctx.fill();
+  };
+
+  // Hanging notched crimson ribbon tails with inner gold trim lines
   const drawTail = (angleRad, offsetX) => {
     ctx.save();
-    ctx.translate(mx + offsetX, my + 78);
+    ctx.translate(mx + offsetX, my + 74);
     ctx.rotate(angleRad);
-    ctx.fillStyle = crimsonGrad(-25, 0, 25, 130);
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 6;
+
+    const rGrad = ctx.createLinearGradient(-32, 0, 32, 130);
+    rGrad.addColorStop(0, '#7F1D1D');
+    rGrad.addColorStop(0.35, '#DC2626');
+    rGrad.addColorStop(0.65, '#B91C1C');
+    rGrad.addColorStop(1, '#580509');
+    ctx.fillStyle = rGrad;
+
     ctx.beginPath();
-    ctx.moveTo(-24, 0);
-    ctx.lineTo(24, 0);
-    ctx.lineTo(28, 122);
-    ctx.lineTo(0, 98);
-    ctx.lineTo(-28, 122);
+    ctx.moveTo(-27, 0);
+    ctx.lineTo(27, 0);
+    ctx.lineTo(31, 132);
+    ctx.lineTo(0, 104);
+    ctx.lineTo(-31, 132);
     ctx.closePath();
     ctx.fill();
+
+    ctx.shadowColor = 'transparent';
     ctx.strokeStyle = '#E6C25A';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Inner parallel gold trim stripes along both edges
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.8)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-21, 6);
+    ctx.lineTo(-24, 121);
+    ctx.moveTo(21, 6);
+    ctx.lineTo(24, 121);
     ctx.stroke();
     ctx.restore();
   };
-  drawTail(0.18, -22);
-  drawTail(-0.18, 22);
+  drawTail(0.28, -24);
+  drawTail(-0.28, 24);
 
-  // Drop shadow under seal
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
-  ctx.shadowBlur = 18;
+  // Outer drop shadow under rosette seal
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.3)';
+  ctx.shadowBlur = 20;
   ctx.shadowOffsetY = 8;
 
-  // Scalloped gold rosette edge
-  const teeth = 24;
-  const outerR = 98;
-  const innerR = 87;
+  // Scalloped 28-point golden sunburst rosette
+  const teeth = 28;
+  const outerR = 104;
+  const innerR = 93;
   ctx.fillStyle = goldGrad(mx - outerR, my - outerR, mx + outerR, my + outerR);
   ctx.beginPath();
   for (let i = 0; i < teeth * 2; i++) {
@@ -187,40 +225,105 @@ function renderCertificateArtworkCanvas() {
   ctx.fill();
   ctx.restore();
 
-  // Gold ring + Crimson inner circle
+  // Raised golden bevel rings
   ctx.save();
   ctx.beginPath();
+  ctx.arc(mx, my, 85, 0, Math.PI * 2);
+  ctx.fillStyle = goldGrad(mx - 85, my - 85, mx + 85, my + 85);
+  ctx.fill();
+  ctx.strokeStyle = '#7C510B';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.beginPath();
   ctx.arc(mx, my, 76, 0, Math.PI * 2);
-  ctx.fillStyle = goldGrad(mx - 76, my - 76, mx + 76, my + 76);
+  ctx.strokeStyle = '#FFF7CC';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  // Deep crimson radial center
+  const centerGrad = ctx.createRadialGradient(mx, my - 10, 8, mx, my, 71);
+  centerGrad.addColorStop(0, '#C81E1E');
+  centerGrad.addColorStop(0.55, '#991B1B');
+  centerGrad.addColorStop(1, '#580509');
+  ctx.beginPath();
+  ctx.arc(mx, my, 71, 0, Math.PI * 2);
+  ctx.fillStyle = centerGrad;
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(mx, my, 64, 0, Math.PI * 2);
-  ctx.fillStyle = crimsonGrad(mx - 64, my - 64, mx + 64, my + 64);
-  ctx.fill();
+  ctx.arc(mx, my, 67, 0, Math.PI * 2);
   ctx.strokeStyle = '#FDE68A';
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  // Golden laurel leaves (left & right arcs)
+  // Curved golden laurel wreaths along left & right inner arcs
   const drawLaurelSide = (side) => {
-    for (let i = 0; i < 7; i++) {
-      const t = i / 6;
-      const angle = (Math.PI * 0.58) + t * (Math.PI * 0.72);
-      const lx = mx + side * Math.sin(angle) * 44;
-      const ly = my + Math.cos(angle) * 44;
+    ctx.save();
+    ctx.strokeStyle = '#F5D061';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(
+      mx,
+      my,
+      53,
+      side < 0 ? Math.PI * 0.66 : -Math.PI * 0.34,
+      side < 0 ? Math.PI * 1.34 : Math.PI * 0.34
+    );
+    ctx.stroke();
+
+    for (let i = 0; i < 8; i++) {
+      const t = i / 7;
+      const angle = Math.PI * 0.68 + t * (Math.PI * 0.64);
+      const lx = mx + side * Math.sin(angle) * 53;
+      const ly = my + Math.cos(angle) * 53;
+
+      // Outer leaf
       ctx.save();
-      ctx.translate(lx, ly);
+      ctx.translate(lx + side * 3, ly);
       ctx.rotate(side * (angle - 0.55));
       ctx.fillStyle = '#FDE68A';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 5.2, 11.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 3.6, 8.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Inner leaf
+      ctx.save();
+      ctx.translate(lx - side * 3.5, ly + 1);
+      ctx.rotate(side * (angle - 0.15));
+      ctx.fillStyle = '#F5D061';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.2, 7.6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
+    ctx.restore();
   };
   drawLaurelSide(-1);
   drawLaurelSide(1);
+
+  // Top golden 5-pointed star
+  drawStar(mx, my - 36, 15.5, 6.4);
+
+  // "AWARD OF EXCELLENCE" centered text
+  ctx.save();
+  ctx.fillStyle = '#FEF3C7';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 1.5;
+  ctx.font = '700 13.5px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('AWARD OF', mx, my - 4);
+  ctx.font = '800 13px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('EXCELLENCE', mx, my + 13);
+  ctx.restore();
+
+  // Bottom 3 small golden stars
+  drawStar(mx - 17, my + 35, 5.2, 2.2);
+  drawStar(mx, my + 39, 6.8, 2.8);
+  drawStar(mx + 17, my + 35, 5.2, 2.2);
   ctx.restore();
 
   return canvas.toDataURL('image/png');
