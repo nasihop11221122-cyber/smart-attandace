@@ -37,27 +37,27 @@ import gsap from 'gsap';
 const SEED = [
   {
     id: '1',
-    name: 'Rahim',
+    name: 'Ali Raza',
     roll: '3',
     program: 'BS Computer Science',
     semester: '1',
-    email: 'rahim@gmail.com',
+    email: 'ali.raza@example.com',
   },
   {
     id: '2',
-    name: 'Rahim khan',
+    name: 'Ayesha Khan',
     roll: '6',
     program: 'BS Computer Science',
     semester: '1',
-    email: 'buggdadi617@gmail.com',
+    email: 'ayesha.khan@example.com',
   },
   {
     id: '3',
-    name: 'Junaid Khan',
+    name: 'Usman Tariq',
     roll: '02',
     program: 'BS Computer Science',
     semester: '1',
-    email: 'bughdadi617@gmail.com',
+    email: 'usman.tariq@example.com',
   },
 ];
 

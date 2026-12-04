@@ -6,7 +6,7 @@
  *   await initPushNotifications();
  */
 
-const PUSH_API = '/api/push';
+import api from '../api/axios';
 
 /** Convert base64url VAPID public key to Uint8Array (browser needs this format) */
 function urlBase64ToUint8Array(base64String) {
@@ -18,28 +18,18 @@ function urlBase64ToUint8Array(base64String) {
 
 /** Fetch the server's VAPID public key */
 async function fetchVapidKey() {
-  const res = await fetch(`${PUSH_API}/vapid-public-key`, {
-    headers: { 'X-Requested-With': 'XMLHttpRequest' },
-  });
-  if (!res.ok) throw new Error('VAPID key unavailable');
-  const { publicKey } = await res.json();
+  const res = await api.get('/push/vapid-public-key');
+  const publicKey = res.data?.publicKey;
+  if (!publicKey) throw new Error('VAPID key unavailable');
   return publicKey;
 }
 
 /** Save the subscription object on the server */
 async function saveSubscription(subscription) {
   const sub = subscription.toJSON();
-  await fetch(`${PUSH_API}/subscribe`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    body: JSON.stringify({
-      endpoint: sub.endpoint,
-      keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
-    }),
+  await api.post('/push/subscribe', {
+    endpoint: sub.endpoint,
+    keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
   });
 }
 
@@ -48,15 +38,7 @@ async function saveSubscription(subscription) {
  * @param {string} endpoint
  */
 export async function removePushSubscription(endpoint) {
-  await fetch(`${PUSH_API}/unsubscribe`, {
-    method: 'DELETE',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    body: JSON.stringify({ endpoint }),
-  });
+  await api.delete('/push/unsubscribe', { data: { endpoint } });
 }
 
 /**
