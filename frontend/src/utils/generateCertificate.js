@@ -15,8 +15,220 @@ const saveBlob = (blob, filename) => {
 };
 
 /**
- * Generates an official, verifiable, high-resolution Landscape Certificate PDF
- * with real attendance metrics, real signatory metadata, and an embedded verification QR code.
+ * Renders the crimson-and-gold Official Certificate background artwork (waves,
+ * double metallic gold borders, and scalloped laurel medal) onto an offscreen canvas.
+ */
+function renderCertificateArtworkCanvas() {
+  const W = 1754; // A4 landscape @ 150 DPI
+  const H = 1240;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // Helper: Metallic gold gradient
+  const goldGrad = (x0, y0, x1, y1) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, '#9A6B16');
+    g.addColorStop(0.28, '#E6C25A');
+    g.addColorStop(0.52, '#FFF1A8');
+    g.addColorStop(0.76, '#C89B2B');
+    g.addColorStop(1, '#8C5E11');
+    return g;
+  };
+
+  // Helper: Deep crimson gradient
+  const crimsonGrad = (x0, y0, x1, y1) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, '#780A0F');
+    g.addColorStop(0.5, '#A91219');
+    g.addColorStop(1, '#68080D');
+    return g;
+  };
+
+  // 1. Crisp white base
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Subtle light-silver sweeping background waves
+  ctx.save();
+  const wave1 = ctx.createLinearGradient(0, 0, W * 0.65, H);
+  wave1.addColorStop(0, 'rgba(226, 232, 240, 0.42)');
+  wave1.addColorStop(1, 'rgba(241, 245, 249, 0.12)');
+  ctx.fillStyle = wave1;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(W * 0.32, 0);
+  ctx.bezierCurveTo(W * 0.24, H * 0.42, W * 0.42, H * 0.72, W * 0.68, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  const wave2 = ctx.createLinearGradient(W * 0.7, 0, W, H);
+  wave2.addColorStop(0, 'rgba(241, 245, 249, 0.25)');
+  wave2.addColorStop(1, 'rgba(203, 213, 225, 0.5)');
+  ctx.fillStyle = wave2;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.75, 0);
+  ctx.lineTo(W, 0);
+  ctx.lineTo(W, H * 0.85);
+  ctx.bezierCurveTo(W * 0.78, H * 0.65, W * 0.68, H * 0.35, W * 0.75, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Top-left metallic gold ribbon + crimson corner accent
+  ctx.save();
+  ctx.fillStyle = goldGrad(0, 0, W * 0.18, H * 0.36);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(W * 0.145, 0);
+  ctx.bezierCurveTo(W * 0.08, H * 0.12, W * 0.03, H * 0.24, 0, H * 0.36);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = crimsonGrad(0, 0, W * 0.1, H * 0.16);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(W * 0.105, 0);
+  ctx.bezierCurveTo(W * 0.06, H * 0.07, W * 0.025, H * 0.12, 0, H * 0.165);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 4. Right-side crimson swoop + bottom-right gold ribbon + bottom sweeping crimson wave
+  ctx.save();
+  // Dark crimson right-side curve
+  ctx.fillStyle = crimsonGrad(W * 0.72, H * 0.25, W, H);
+  ctx.beginPath();
+  ctx.moveTo(W, H * 0.26);
+  ctx.bezierCurveTo(W * 0.94, H * 0.58, W * 0.82, H * 0.78, W * 0.6, H);
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Metallic gold right-bottom swoosh
+  ctx.fillStyle = goldGrad(W * 0.6, H * 0.92, W, H * 0.56);
+  ctx.beginPath();
+  ctx.moveTo(W, H * 0.56);
+  ctx.bezierCurveTo(W * 0.89, H * 0.74, W * 0.76, H * 0.86, W * 0.58, H * 0.94);
+  ctx.lineTo(W * 0.65, H);
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Main sweeping bottom crimson wave (left to right)
+  ctx.fillStyle = crimsonGrad(0, H * 0.65, W, H);
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.67);
+  ctx.bezierCurveTo(W * 0.28, H * 0.88, W * 0.64, H * 0.96, W, H * 0.75);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 5. Double thin rectangular metallic gold border framing the entire certificate
+  const b1 = 48;
+  const b2 = 62;
+  ctx.strokeStyle = goldGrad(0, 0, W, H);
+  ctx.lineWidth = 6;
+  ctx.strokeRect(b1, b1, W - b1 * 2, H - b1 * 2);
+  ctx.lineWidth = 3.2;
+  ctx.strokeRect(b2, b2, W - b2 * 2, H - b2 * 2);
+
+  // 6. Left-side Gold Scalloped Rosette Medal + Crimson Ribbon Tails + Laurel Wreath
+  const mx = 330;
+  const my = 435;
+  ctx.save();
+
+  // Hanging notched crimson ribbon tails
+  const drawTail = (angleRad, offsetX) => {
+    ctx.save();
+    ctx.translate(mx + offsetX, my + 78);
+    ctx.rotate(angleRad);
+    ctx.fillStyle = crimsonGrad(-25, 0, 25, 130);
+    ctx.beginPath();
+    ctx.moveTo(-24, 0);
+    ctx.lineTo(24, 0);
+    ctx.lineTo(28, 122);
+    ctx.lineTo(0, 98);
+    ctx.lineTo(-28, 122);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#E6C25A';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  };
+  drawTail(0.18, -22);
+  drawTail(-0.18, 22);
+
+  // Drop shadow under seal
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 8;
+
+  // Scalloped gold rosette edge
+  const teeth = 24;
+  const outerR = 98;
+  const innerR = 87;
+  ctx.fillStyle = goldGrad(mx - outerR, my - outerR, mx + outerR, my + outerR);
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i * Math.PI) / teeth;
+    const px = mx + Math.cos(a) * r;
+    const py = my + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Gold ring + Crimson inner circle
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(mx, my, 76, 0, Math.PI * 2);
+  ctx.fillStyle = goldGrad(mx - 76, my - 76, mx + 76, my + 76);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(mx, my, 64, 0, Math.PI * 2);
+  ctx.fillStyle = crimsonGrad(mx - 64, my - 64, mx + 64, my + 64);
+  ctx.fill();
+  ctx.strokeStyle = '#FDE68A';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // Golden laurel leaves (left & right arcs)
+  const drawLaurelSide = (side) => {
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6;
+      const angle = (Math.PI * 0.58) + t * (Math.PI * 0.72);
+      const lx = mx + side * Math.sin(angle) * 44;
+      const ly = my + Math.cos(angle) * 44;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(side * (angle - 0.55));
+      ctx.fillStyle = '#FDE68A';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5.2, 11.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+  drawLaurelSide(-1);
+  drawLaurelSide(1);
+  ctx.restore();
+
+  return canvas.toDataURL('image/png');
+}
+
+/**
+ * Generates an official, verifiable Landscape Certificate PDF matching the
+ * crimson-and-gold Official Certificate design, populated with real DB data & QR code.
  */
 export async function generateStudentCertificate(student, defaultInstituteName = 'Smart Attendance Institute') {
   if (!student) {
@@ -25,7 +237,7 @@ export async function generateStudentCertificate(student, defaultInstituteName =
 
   const studentName = String(student.name || 'Valued Student').trim();
   const fatherName = student.fatherName ? String(student.fatherName).trim() : '';
-  const rollText = student.rollNo ? `(Roll No: #${student.rollNo})` : '';
+  const rollText = student.rollNo ? `ROLL #${student.rollNo}` : '';
   const classParts = [student.program || student.className, student.semester].filter(Boolean);
   const className = classParts.join(' · ') || 'Academic Program';
 
@@ -41,12 +253,14 @@ export async function generateStudentCertificate(student, defaultInstituteName =
   const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
   const verifyUrl = `${origin}/verify-certificate/${encodeURIComponent(certId)}`;
 
+  const bgDataUrl = renderCertificateArtworkCanvas();
+
   let qrDataUrl = '';
   try {
     qrDataUrl = await QRCode.toDataURL(verifyUrl, {
       width: 240,
       margin: 1,
-      color: { dark: '#0f172a', light: '#fefefa' },
+      color: { dark: '#111827', light: '#FFFFFF' },
     });
   } catch (err) {
     console.warn('QR generation skipped:', err);
@@ -59,188 +273,157 @@ export async function generateStudentCertificate(student, defaultInstituteName =
     format: 'a4',
   });
 
-  const width = doc.internal.pageSize.getWidth();
-  const height = doc.internal.pageSize.getHeight();
+  const width = doc.internal.pageSize.getWidth(); // 297
+  const height = doc.internal.pageSize.getHeight(); // 210
 
-  // 1. Background Ivory Parchment
-  doc.setFillColor(254, 254, 250);
-  doc.rect(0, 0, width, height, 'F');
+  // 1. Official crimson-and-gold background artwork
+  doc.addImage(bgDataUrl, 'PNG', 0, 0, width, height);
 
-  // 2. Multi-Layer Ornate Borders
-  doc.setDrawColor(15, 23, 42);
-  doc.setLineWidth(3);
-  doc.rect(10, 10, width - 20, height - 20);
-
-  doc.setDrawColor(217, 119, 6);
-  doc.setLineWidth(1.2);
-  doc.rect(14, 14, width - 28, height - 28);
-
-  doc.setDrawColor(15, 23, 42);
-  doc.setLineWidth(0.3);
-  doc.rect(16, 16, width - 32, height - 32);
-
-  // 3. Corner Ornaments
-  const drawCorner = (x, y, xDir, yDir) => {
-    doc.setDrawColor(217, 119, 6);
-    doc.setLineWidth(2);
-    doc.line(x, y, x + xDir * 12, y);
-    doc.line(x, y, x, y + yDir * 12);
-    doc.setFillColor(15, 23, 42);
-    doc.circle(x + xDir * 4, y + yDir * 4, 1.2, 'FD');
-  };
-  drawCorner(18, 18, 1, 1);
-  drawCorner(width - 18, 18, -1, 1);
-  drawCorner(18, height - 18, 1, -1);
-  drawCorner(width - 18, height - 18, -1, -1);
-
-  // 4. Institute Header
+  // 2. Top institute subtitle above CERTIFICATE
+  const centerX = width / 2 + 8; // balanced visually with left rosette medal
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(217, 119, 6);
-  doc.setFontSize(11);
-  doc.text(instituteName.toUpperCase(), width / 2, 28, { align: 'center' });
-
-  doc.setFont('times', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(26);
-  doc.text('CERTIFICATE OF MERIT & COMPLETION', width / 2, 41, { align: 'center' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 116, 139);
+  doc.setTextColor(154, 107, 22); // Metallic Gold
   doc.setFontSize(9.5);
-  doc.text('OFFICIAL VERIFIED RECORD OF ACADEMIC ATTENDANCE & CONDUCT', width / 2, 48, { align: 'center' });
+  doc.text(instituteName.toUpperCase(), centerX, 34, { align: 'center' });
 
-  doc.setDrawColor(217, 119, 6);
-  doc.setLineWidth(0.6);
-  doc.line(width / 2 - 60, 53, width / 2 + 60, 53);
-  doc.setFillColor(217, 119, 6);
-  doc.circle(width / 2, 53, 1.5, 'F');
-
-  // 5. Recipient
-  doc.setFont('times', 'italic');
-  doc.setTextColor(71, 85, 105);
-  doc.setFontSize(13);
-  doc.text('This is proudly presented to', width / 2, 64, { align: 'center' });
-
+  // 3. Hero Title: CERTIFICATE
   doc.setFont('times', 'bold');
-  doc.setTextColor(15, 118, 110);
-  doc.setFontSize(27);
-  doc.text(studentName, width / 2, 76, { align: 'center' });
+  doc.setTextColor(24, 24, 27);
+  doc.setFontSize(34);
+  doc.text('CERTIFICATE', centerX, 49, { align: 'center' });
 
-  const nameWidth = doc.getTextWidth(studentName);
-  doc.setDrawColor(217, 119, 6);
-  doc.setLineWidth(0.8);
-  doc.line(width / 2 - (nameWidth / 2 + 8), 79, width / 2 + (nameWidth / 2 + 8), 79);
+  // 4. Crimson Pill Ribbon: OF COMPLETION & MERIT
+  const pillW = 68;
+  const pillH = 8;
+  doc.setFillColor(153, 27, 27); // #991B1B
+  doc.roundedRect(centerX - pillW / 2, 52.5, pillW, pillH, 4, 4, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(8.5);
+  doc.text('OF COMPLETION & MERIT', centerX, 57.8, { align: 'center' });
+
+  // 5. PROUDLY PRESENTED TO
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(31, 41, 55);
+  doc.setFontSize(9.5);
+  doc.text('PROUDLY PRESENTED TO', centerX, 71, { align: 'center' });
+
+  // 6. Student Name + Horizontal Rule
+  doc.setFont('times', 'bolditalic');
+  doc.setTextColor(17, 24, 39);
+  doc.setFontSize(26);
+  doc.text(studentName, centerX, 84, { align: 'center' });
+
+  doc.setDrawColor(55, 65, 81);
+  doc.setLineWidth(0.55);
+  doc.line(centerX - 56, 87, centerX + 56, 87);
 
   if (fatherName) {
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.setFontSize(10.5);
-    doc.text(`Son / Daughter of ${fatherName}`, width / 2, 86, { align: 'center' });
+    doc.setTextColor(75, 85, 99);
+    doc.setFontSize(9);
+    doc.text(`Son / Daughter of ${fatherName}`, centerX, 92.5, { align: 'center' });
   }
 
-  // 6. Program / Class Citation
-  const descTop = fatherName ? 94 : 90;
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(51, 65, 85);
-  doc.setFontSize(11);
-  doc.text('for successfully completing academic tenure and passing out in', width / 2, descTop, {
-    align: 'center',
-  });
-
+  // 7. Program / Class & Roll Number Highlight Line (replaces bold Lorem Ipsum)
+  const progY = fatherName ? 102 : 99;
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(13);
-  doc.text(`${className} ${rollText}`.trim(), width / 2, descTop + 8, { align: 'center' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(71, 85, 105);
-  doc.setFontSize(10);
-  doc.text(
-    'Verified against official institutional attendance logs maintained in the Smart Attendance Registry.',
-    width / 2,
-    descTop + 16,
-    { align: 'center' }
-  );
-
-  // 7. Verified Attendance Standing Pill
-  const badgeY = 123;
-  const badgeText =
-    totalDays > 0
-      ? `VERIFIED ATTENDANCE: ${pct}%  (${presentDays} / ${totalDays} Days Attended)`
-      : `VERIFIED ATTENDANCE STANDING: ${pct}%`;
-  const badgeW = totalDays > 0 ? 132 : 104;
-
-  doc.setFillColor(240, 253, 250);
-  doc.setDrawColor(13, 148, 136);
-  doc.setLineWidth(0.8);
-  doc.roundedRect(width / 2 - badgeW / 2, badgeY, badgeW, 15, 4, 4, 'FD');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 118, 110);
+  doc.setTextColor(31, 41, 55);
   doc.setFontSize(10.5);
-  doc.text(badgeText, width / 2, badgeY + 9.8, { align: 'center' });
+  const subtitleLine = [className.toUpperCase(), rollText].filter(Boolean).join('  •  ');
+  doc.text(subtitleLine, centerX, progY, { align: 'center' });
 
-  // 8. Footer: QR Verification + Registry Meta + Seal + Real Authority Signature
-  const footerY = 165;
+  // 8. Verified Academic & Attendance Citation Paragraph (replaces Lorem Ipsum paragraph)
+  const attendanceDetail =
+    totalDays > 0
+      ? `${pct}% (${presentDays} of ${totalDays} days attended)`
+      : `${pct}%`;
 
-  if (qrDataUrl) {
-    doc.addImage(qrDataUrl, 'PNG', 26, footerY - 12, 24, 24);
-  }
-
-  const metaX = qrDataUrl ? 54 : 28;
-  const issueDate = student.graduatedAt
-    ? new Date(student.graduatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-    : new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(8.5);
-  doc.text(`Certificate ID: ${certId}`, metaX, footerY - 5);
+  const bodyText =
+    `For successfully completing academic tenure at ${instituteName} with a verified official ` +
+    `attendance standing of ${attendanceDetail}, demonstrating commendable punctuality, ` +
+    `academic discipline, and exemplary conduct throughout the term.`;
 
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 116, 139);
-  doc.setFontSize(8.5);
-  doc.text(`Issued On: ${issueDate}`, metaX, footerY + 1);
-  doc.text('Scan QR or verify online at /verify-certificate', metaX, footerY + 7);
+  doc.setTextColor(75, 85, 99);
+  doc.setFontSize(9.5);
+  const wrapped = doc.splitTextToSize(bodyText, 165);
+  doc.text(wrapped, centerX, progY + 7.5, { align: 'center', lineHeightFactor: 1.45 });
 
-  // Center Seal
-  const sealX = width / 2 + 12;
-  const sealY = footerY + 1;
-  doc.setFillColor(254, 243, 199);
-  doc.setDrawColor(217, 119, 6);
-  doc.setLineWidth(1);
-  doc.circle(sealX, sealY, 12.5, 'FD');
-  doc.setFillColor(217, 119, 6);
-  doc.circle(sealX, sealY, 9.5, 'F');
+  // 9. Footer Row: DATE (Left) | QR VERIFY (Center) | SIGNATURE (Right)
+  const footerLineY = 148;
+
+  // Left: Date
+  const issueDate = student.graduatedAt
+    ? new Date(student.graduatedAt).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : new Date().toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+
+  const dateCenterX = 76;
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(7);
-  doc.text('VERIFIED', sealX, sealY - 1.5, { align: 'center' });
-  doc.text('REGISTRY', sealX, sealY + 2.5, { align: 'center' });
-  doc.text('AUTHENTIC', sealX, sealY + 6, { align: 'center' });
+  doc.setTextColor(31, 41, 55);
+  doc.setFontSize(10);
+  doc.text(issueDate, dateCenterX, footerLineY - 2.5, { align: 'center' });
 
-  // Right Side: Real Signatory
-  const sigX = width - 78;
-  doc.setDrawColor(71, 85, 105);
-  doc.setLineWidth(0.6);
-  doc.line(sigX, footerY + 2, sigX + 52, footerY + 2);
-
-  if (issuedByName) {
-    doc.setFont('times', 'italic');
-    doc.setTextColor(15, 118, 110);
-    doc.setFontSize(13.5);
-    doc.text(issuedByName, sigX + 26, footerY - 1, { align: 'center' });
-  }
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(8.5);
-  doc.text('AUTHORIZED SIGNATURE', sigX + 26, footerY + 7, { align: 'center' });
+  doc.setDrawColor(55, 65, 81);
+  doc.setLineWidth(0.5);
+  doc.line(dateCenterX - 24, footerLineY, dateCenterX + 24, footerLineY);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
   doc.setFontSize(8);
-  doc.text(authorityTitle, sigX + 26, footerY + 12, { align: 'center' });
+  doc.text('DATE', dateCenterX, footerLineY + 5, { align: 'center' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(153, 27, 27);
+  doc.setFontSize(7.5);
+  doc.text(`ID: ${certId}`, dateCenterX, footerLineY + 10, { align: 'center' });
+
+  // Center: QR Verification
+  const qrX = width / 2 - 9;
+  const qrY = footerLineY - 12;
+  if (qrDataUrl) {
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(212, 175, 55);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(qrX - 1.5, qrY - 1.5, 21, 21, 1.5, 1.5, 'FD');
+    doc.addImage(qrDataUrl, 'PNG', qrX, qrY, 18, 18);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(75, 85, 99);
+    doc.setFontSize(6.5);
+    doc.text('SCAN TO VERIFY', width / 2, qrY + 23, { align: 'center' });
+  }
+
+  // Right: Real Authorized Signature
+  const sigCenterX = width - 76;
+  if (issuedByName) {
+    doc.setFont('times', 'italic');
+    doc.setTextColor(17, 24, 39);
+    doc.setFontSize(13);
+    doc.text(issuedByName, sigCenterX, footerLineY - 2.5, { align: 'center' });
+  }
+
+  doc.setDrawColor(55, 65, 81);
+  doc.setLineWidth(0.5);
+  doc.line(sigCenterX - 26, footerLineY, sigCenterX + 26, footerLineY);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.setFontSize(8);
+  doc.text('SIGNATURE', sigCenterX, footerLineY + 5, { align: 'center' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(55, 65, 81);
+  doc.setFontSize(7.5);
+  doc.text(authorityTitle, sigCenterX, footerLineY + 10, { align: 'center' });
 
   const safeName = studentName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `${safeName}_${certId}.pdf`;
