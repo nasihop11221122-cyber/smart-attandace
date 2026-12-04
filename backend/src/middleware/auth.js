@@ -4,7 +4,9 @@ import { env } from '../config/env.js';
 
 export const protect = async (req, res, next) => {
   try {
-    const token = req.cookies?.token;
+    const authHeader = req.headers.authorization || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const token = req.cookies?.token || bearer;
     if (!token) return res.status(401).json({ message: 'Login required' });
 
     const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });

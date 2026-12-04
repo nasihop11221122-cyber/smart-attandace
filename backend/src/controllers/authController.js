@@ -23,7 +23,7 @@ const sendToken = (res, user, status = 200) => {
     algorithm: 'HS256',
   });
   res.cookie('token', token, cookieOptions);
-  res.status(status).json({ user: publicUser(user) });
+  res.status(status).json({ user: publicUser(user), token });
 };
 
 export const register = async (req, res) => {
